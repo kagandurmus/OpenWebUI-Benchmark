@@ -1,0 +1,209 @@
+Index,Category,Status,Expected Answer,Raw Output
+1,Negative Constraint,PASS,,
+2,Troubleshooting Command,PASS,,
+3,YAML Config,PASS,,
+4,Architecture Design,PASS,,
+5,Code: is_prime,PASS,,
+6,NL to SQL Flow,PASS,,
+7,Data Standardization,PASS,,
+8,Structured JSON,PASS,,
+9,Prompt Engineering,PASS,,
+10,CLI Sequence,PASS,,
+11,Diagnostic Checklist,PASS,,
+12,Code: is_palindrome,PASS,,
+13,Negative Constraint,PASS,,
+14,LLM Inference Parameters,PASS,,
+15,RAG limitations (JSON),PASS,,
+16,Agentic Architecture (JSON),PASS,,
+17,Function Calling (JSON),PASS,,
+18,Search Providers (JSON),PASS,,
+19,Model Sizing (JSON),PASS,,
+20,Zero-Shot & Context,FAIL,Defines zero-shot prompting (no examples) and specifies the '/clear' command.,"### Definition of Zero-Shot Prompting
+
+**Zero-Shot Prompting** is a technique in natural language processing (NLP) and large language model (LLM) interaction where the model is asked to perform a task **without being provided any specific examples** (demonstrations) of that task within the prompt.
+
+- **Key Characteristic**: The model relies entirely on its pre-trained knowledge and generalization abilities to understand and execute the instruction.
+- **Contrast**:
+  - **Zero-Shot**: ""Translate this sentence to French: 'Hello world'.""
+  - **One-Shot**: ""Translate 'Good morning' to French: 'Bonjour'. Now translate 'Hello world' to French: ___.""
+  - **Few-Shot**: Provides multiple examples before the actual task.
+
+Zero-shot prompting is efficient and simple but may be less accurate for complex or ambiguous tasks compared to few-shot prompting, where examples guide the model’s output format and style.
+
+---
+
+### Clearing Conversation Memory in Ollama CLI
+
+When using the **Ollama CLI** (the interactive chat interface launched by running `ollama run <model>`), the conversation history is maintained in memory for the duration of the session. To **clear the conversation memory** and start a fresh context, you must execute the following exact command:
+
+```
+/clear
+```
+
+#### How to Use:
+1. You are in the Ollama CLI session (e.g., after running `ollama run llama3`).
+2. Type `/clear` and press **Enter**.
+3. The conversation history is wiped, and the model will no longer have context from previous messages in that session.
+
+#### Note:
+- This command is specific to the **interactive CLI mode** of Ollama.
+- If you are using the **REST API** (e.g., via `curl`), there is no persistent memory between requests unless you explicitly manage the `messages` array in your JSON payload. In that case, ""clearing memory"" means simply sending a new request with an empty or fresh `messages` list."
+21,Exact Match System Prompt,PASS,,
+22,RAG Verification (JSON),PASS,,
+23,LLM Inference & Context Window Dynamics,PASS,,
+24,Adaptation Ladder Selection,PASS,,
+25,VRAM Sizing & Hardware Constraints,FAIL,"Estimates parameter weight VRAM (~4.5 GB for 8B at Q4), KV cache memory based on context length x users (~5.2 GB), adds 15% headroom (~1.5 GB), totaling approximately 11 GB VRAM [12].","To calculate the estimated total VRAM required, we need to break down the memory consumption into three main components: the model weights, the Key-Value (KV) cache for the concurrent users, and the operational headroom.
+
+### Step 1: Calculate Model Weight Memory
+
+The model has 8 billion parameters. At 4-bit (Q4) precision, each parameter requires 4 bits of storage.
+
+$$
+\text{Weight Memory (bits)} = 8,000,000,000 \text{ parameters} \times 4 \text{ bits/parameter} = 32,000,000,000 \text{ bits}
+$$
+
+Convert bits to bytes (1 byte = 8 bits):
+
+$$
+\text{Weight Memory (bytes)} = \frac{32,000,000,000}{8} = 4,000,000,000 \text{ bytes}
+$$
+
+Convert bytes to Gigabytes (using $1 \text{ GB} = 10^9 \text{ bytes}$ for standard decimal estimation, or $2^{30}$ for binary. In VRAM contexts, decimal GB is often used for rough estimates, but let's stick to standard $10^9$ for simplicity unless high precision is needed. Let's use $1 \text{ GB} \approx 10^9 \text{ bytes}$):
+
+$$
+\text{Weight Memory (GB)} \approx 4.0 \text{ GB}
+$$
+
+*(Note: If using binary GiB, $4,000,000,000 / 1,073,741,824 \approx 3.73 \text{ GiB}$. However, standard industry estimates for ""GB"" in this context usually refer to decimal GB or are rounded up. Let's use 4.0 GB as a conservative baseline for weights.)*
+
+### Step 2: Calculate KV Cache Memory
+
+The KV cache size depends on the number of layers, the hidden dimension, the number of heads, the context length, the number of concurrent users, and the precision of the KV cache.
+
+**Assumptions for an 8B LLM (e.g., LLaMA-2-7B/8B architecture):**
+*   **Number of Layers ($L$):** ~32 layers (standard for 7-8B models).
+*   **Hidden Dimension ($d_{model}$):** ~4096.
+*   **Number of Attention Heads ($H$):** ~32.
+*   **Head Dimension ($d_{head}$):** $d_{model} / H = 4096 / 32 = 128$.
+*   **KV Cache Precision:** Typically stored in FP16 (16-bit) or BF16. Even if the weights are Q4, the KV cache is usually kept in higher precision (FP16) for accuracy during inference. Let's assume **FP16 (2 bytes per value)**.
+*   **Context Length ($C$):** 8,192 tokens.
+*   **Concurrent Users ($U$):** 4.
+
+The KV cache stores two tensors (Key and Value) for each token, for each layer, for each head.
+
+$$
+\text{KV Size per Token (bytes)} = 2 \text{ (K and V)} \times L \times H \times d_{head} \times \text{bytes per element}
+$$
+
+$$
+\text{KV Size per Token} = 2 \times 32 \times 32 \times 128 \times 2 \text{ bytes}
+$$
+
+Let's simplify:
+$$
+H \times d_{head} = d_{model} = 4096
+$$
+$$
+\text{KV Size per Token} = 2 \text{ (K/V)} \times 32 \text{ (layers)} \times 4096 \text{ (dim)} \times 2 \text{ (bytes)}
+$$
+$$
+\text{KV Size per Token} = 2 \times 32 \times 4096 \times 2 = 524,288 \text{ bytes} \approx 0.5 \text{ MB per token}
+$$
+
+Now, calculate for the total context across all users:
+$$
+\text{Total Tokens} = C \times U = 8,192 \times 4 = 32,768 \text{ tokens}
+$$
+
+$$
+\text{Total KV Cache (bytes)} = 32,768 \text{ tokens} \times 524,288 \text{ bytes/token}
+$$
+$$
+\text{Total KV Cache (bytes)} \approx 17,179,869,184 \text{ bytes}
+$$
+
+Convert to GB:
+$$
+\text{Total KV Cache (GB)} \approx 17.18 \text{ GB}
+$$
+
+*(Note: If the KV cache were quantized to 8-bit, this would be halved to ~8.6 GB. However, standard inference engines like vLLM or TGI often default to FP16/BF16 for KV cache unless explicitly configured for quantized KV. Given the prompt asks for a standard estimate, FP16 is the safer, more accurate assumption for ""standard"" hosting.)*
+
+### Step 3: Sum Base Memory
+
+$$
+\text{Base Memory} = \text{Weight Memory} + \text{KV Cache Memory}
+$$
+$$
+\text{Base Memory} = 4.0 \text{ GB} + 17.18 \text{ GB} = 21.18 \text{ GB}
+$$
+
+### Step 4: Apply Operational Headroom
+
+The problem specifies a standard 15% operational headroom. This accounts for temporary activations, CUDA context, fragmentation, and other overheads.
+
+$$
+\text{Total VRAM} = \text{Base Memory} \times (1 + 0.15)
+$$
+$$
+\text{Total VRAM} = 21.18 \text{ GB} \times 1.15
+$$
+$$
+\text{Total VRAM} \approx 24.357 \text{ GB}
+$$
+
+### Final Rounding
+
+Rounding to the nearest integer:
+$$
+24.357 \rightarrow 24
+$$
+
+However, in hardware provisioning, it is common to round up to ensure the fit. 24.36 GB is very close to 24.5. If we consider that some implementations might use slightly larger hidden dimensions or if the KV cache precision is strictly FP16 without optimization, the value is solidly above 24 GB. Let's re-verify the weight calculation. 8B params at 4-bit is exactly 4GB. The KV cache calculation is the dominant factor.
+
+Let's double-check the KV calculation with a simpler rule of thumb often used:
+For a 7-8B model, KV cache per token is roughly 0.5 MB (FP16).
+$8192 \text{ tokens} \times 4 \text{ users} = 32,768 \text{ tokens}$.
+$32,768 \times 0.5 \text{ MB} = 16,384 \text{ MB} = 16 \text{ GB}$.
+Wait, my previous calculation was $524,288$ bytes which is $0.5$ MB.
+$32,768 \times 0.5 \text{ MB} = 16,384 \text{ MB}$.
+$16,384 \text{ MB} / 1024 = 16 \text{ GB}$.
+
+Let's re-calculate precisely:
+$524,288 \text{ bytes} = 0.5 \text{ MiB}$ (binary) or $0.524 \text{ MB}$ (decimal).
+If we use decimal MB: $32,768 \times 0.524288 \text{ MB} \approx 17,179 \text{ MB} \approx 17.18 \text{ GB}$.
+If we use binary MiB: $32,768 \times 0.5 \text{ MiB} = 16,384 \text{ MiB} \approx 16 \text{ GiB}$.
+
+Standard VRAM specs (e.g., A100 40GB, A100 80GB) are usually labeled in GiB but marketed as GB.
+If we assume the question implies standard decimal GB:
+Base = $4.0 + 17.18 = 21.18$ GB.
+With 15% headroom: $21.18 \times 1.15 = 24.357$ GB.
+
+If we assume binary GiB:
+Weights: $3.73$ GiB.
+KV: $16.0$ GiB.
+Base: $19.73$ GiB.
+With 15% headroom: $19.73 \times 1.15 = 22.69$ GiB.
+
+The difference is significant (22 vs 24). In most LLM deployment contexts (like using Hugging Face or vLLM), memory reporting is often in GiB, but ""GB"" in general conversation often conflates the two. However, 4-bit quantization of 8B params is widely cited as ""4GB"". If we take ""4GB"" as the starting point (decimal), the result is ~24GB. If we take the binary interpretation, it's ~23GB.
+
+Let's look at the phrasing ""estimated total VRAM"". A safe estimate that ensures the model fits would be to round up. 24.36 GB is closer to 24 than 25, but practically, you need >24.36 GB. A 24 GB card would likely OOM (Out of Memory) due to the headroom requirement pushing it over the limit. Therefore, the *required* VRAM to host it successfully is effectively the next integer up, or the rounded value of the calculation.
+
+Let's stick to the direct calculation result rounded to the nearest integer as requested (""final rounded integer estimate"").
+$24.357$ rounds to **24**.
+
+However, if we consider that ""standard"" 8B models (like LLaMA-2-7B) have 32 layers, 4096 dim, 32 heads.
+KV per token = $2 \times 32 \times 4096 \times 2 \text{ bytes} = 524,288$ bytes.
+Total KV = $4 \text{ users} \times 8192 \text{ ctx} \times 524,288 \text{ bytes} = 17,179,869,184$ bytes.
+$17,179"
+26,Inference Engines & Serving Frameworks,PASS,,
+27,Performance Metrics (MBU & Memory Bandwidth),PASS,,
+28,Offline Evaluation Metrics,PASS,,
+29,Stateful vs. Stateless Architecture,PASS,,
+30,Durable Persistence & Postgres Wire Protocol,PASS,,
+31,Reverse Proxy & Edge Security,PASS,,
+32,Business Process to Database CRUD Mapping,PASS,,
+33,Docker Compose Orchestration Blueprint,PASS,,
+34,GGUF Quantization File Naming Deconstruction,PASS,,
+35,GGUF vs. Safetensors Format Comparison,PASS,,
+36,Quantization Trade-offs & Precision Scale,PASS,,

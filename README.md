@@ -18,7 +18,7 @@ BASE_URL = "https://your-endpoint-url-here/api"
    
 ## General Performance Results
 
-![Latest Benchmark](images/latest_benchmark.png)
+![Latest Benchmark](images/final_output.png)
 
 ## Methodology
 
@@ -49,11 +49,6 @@ The RAG tests (RAG.py) are based on two test files: products.csv and sales.csv. 
 ## RAG Test Results
 We observed that calculation tests were passed only after activating the thinking option in all LLMs. Both gemma4 and gpt-oss models passed all 4 of RAG tests, whereas the smallest model (qwen4.2-8b) passed 3/4 of all tests (with thinking mode on). The console outputs can be viewed below.
 
-
-## Future Models to be Explored
-* ornith-ai/Ornith-1.5-9B
-* Qwen/Qwen3.8-27B
-* NVIDIAnemotron-3.5-lightning:30b
 
 <details>
 <summary><b>Click to expand raw benchmark execution logs</b></summary>
