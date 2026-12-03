@@ -1,2 +1,4 @@
 secrets.txt
 __pycache__/
+OpenWebUI-Benchmark/grapher.py
+OpenWebUI-Benchmark/benchmark_eval_results.csv

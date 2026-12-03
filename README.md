@@ -18,7 +18,7 @@ BASE_URL = "https://your-endpoint-url-here/api"
    
 ## General Performance Results
 
-![Latest Benchmark](images/final_output.png)
+![Latest Benchmark](images/LLM-Accuracy-Benchmark.png)
 
 ## Methodology
 
@@ -46,8 +46,15 @@ The RAG tests (RAG.py) are based on two test files: products.csv and sales.csv. 
 * **Verbosity Penalty** We restricted the maximum output length for each model to 2500 tokens to penalize overthinking in LLMs.
 * **Metrics Used** We primarily tested accuracy, TTFT and decoding speed. Researchers can also expand the benchmark with other metrics like PP(Promp Processing speed).
 
+## Key Takeaways
+* **Highest Accuracy (`Qwen3.8-27B`):** Leads all models with **97.20%** peak accuracy and a **94.40%** worst-case floor, making it the most reliable model when accuracy is the sole priority, though it has the slowest generation speed (**66.73 tok/s**).
+* **Best Overall Efficiency (`gemma-4-26B-A4B-it`):** Best aligns with the benchmark's goal of finding a small, fast, and accurate model. It ties for second in peak accuracy (**91.70%**) with zero variance across runs, while achieving the lowest latency (**0.41s** TTFT) and second-fastest throughput (**228.28 tok/s**).
+* **Fastest Throughput (`gpt-oss-120b`):** Matches `gemma-4-26B-A4B-it` at **91.70%** peak accuracy and delivers the highest decode speed (**253.20 tok/s**), but shows wider run-to-run variance (**83.30%** lowest) and requires a much larger footprint.
+* **Latency & Size Trade-offs:** `Muse-Glimmer-30B` suffers from a severe prefill bottleneck (**12.80s** median TTFT) despite solid accuracy (**88.90%**), while `granite-4.2-8b` offers fast response times (**0.47s** TTFT) at the cost of lower reasoning accuracy (**83.30%**).
+
+
 ## RAG Test Results
-We observed that calculation tests were passed only after activating the thinking option in all LLMs. Both gemma4 and gpt-oss models passed all 4 of RAG tests, whereas the smallest model (qwen4.2-8b) passed 3/4 of all tests (with thinking mode on). The console outputs can be viewed below.
+We observed that calculation tests were passed only after activating the thinking option in all LLMs. Both gemma4 and gpt-oss models passed all 4 of RAG tests, whereas the smallest model (granite4.2-8b) passed 3/4 of all tests (with thinking mode on). The console outputs can be viewed below.
 
 
 <details>

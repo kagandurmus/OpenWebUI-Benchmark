@@ -1,7 +1,131 @@
 Index,Category,Status,Expected Answer,Raw Output
-1,Negative Constraint,PASS,,
+1,Negative Constraint,FAIL,Podman deployment instructions without using docker/virtualization/cloud.,"To deploy Ollama using Podman, follow these steps. This guide uses container flags for port mapping and persistent storage via volumes, without referencing Docker, virtualization, or cloud concepts.
+
+---
+
+### Step 1: Pull the Ollama Image
+First, pull the official Ollama image from the container registry using Podman:
+
+```bash
+podman pull ollama/ollama
+```
+
+This downloads the Ollama container image to your local system.
+
+---
+
+### Step 2: Create a Persistent Volume for Model Data
+Ollama stores downloaded models and configuration in a persistent directory. Create a named volume to preserve this data across container restarts:
+
+```bash
+podman volume create ollama-data
+```
+
+This creates a volume named `ollama-data` that will be mounted inside the container.
+
+---
+
+### Step 3: Run the Ollama Container
+Start the Ollama container with port mapping and volume mounting:
+
+```bash
+podman run -d \
+  --name ollama \
+  -p 11434:11434 \
+  -v ollama-data:/root/.ollama \
+  ollama/ollama
+```
+
+#### Explanation of flags:
+- `-d`: Runs the container in detached mode (in the background).
+- `--name ollama`: Assigns a friendly name to the container for easy reference.
+- `-p 11434:11434`: Maps port 11434 on the host to port 11434 inside the container. This allows you to access Ollama’s API from your host machine (e.g., via `http://localhost:11434`).
+- `-v ollama-data:/root/.ollama`: Mounts the named volume `ollama-data` to the container’s `/root/.ollama` directory, where Ollama stores models and settings. This ensures data persists even if the container is stopped or removed.
+- `ollama/ollama`: The image to run.
+
+---
+
+### Step 4: Verify the Deployment
+Check that the container is running:
+
+```bash
+podman ps
+```
+
+You should see the `ollama` container listed with status `Up`.
+
+Test the API by sending a request (requires `curl` or similar):
+
+```bash
+curl http://localhost:11434/api/tags
+```
+
+This should return a JSON list of available models (initially empty if no models have been pulled).
+
+---
+
+### Step 5: Pull a Model (Example)
+To download and use a model (e.g., `llama3`):
+
+```bash
+podman exec ollama ollama pull llama3
+```
+
+This runs the `ollama pull` command inside the running container. The model will be saved to the persistent volume.
+
+---
+
+### Step 6: Use the Model
+Once pulled, you can generate text:
+
+```bash
+podman exec ollama ollama run llama3 ""Explain quantum computing in simple terms""
+```
+
+Or interact via the API:
+
+```bash
+curl -X POST http://localhost:11434/api/generate \
+  -d '{""model"": ""llama3"", ""prompt"": ""Why is the sky blue?""}'
+```
+
+---
+
+### Notes on Persistence and Management
+- The volume `ollama-data` survives container removal. To back up or migrate, inspect the volume location with:
+  ```bash
+  podman volume inspect ollama-data
+  ```
+- To stop the container:
+  ```bash
+  podman stop ollama
+  ```
+- To remove it (while preserving data):
+  ```bash
+  podman rm ollama
+  ```
+- To restart later with the same data:
+  ```bash
+  podman run -d --name ollama -p 11434:11434 -v ollama-data:/root/.ollama ollama/ollama
+  ```
+
+---
+
+This approach ensures Ollama runs reliably with persistent storage and network access using only Podman and standard container flags. No Docker, virtualization, or cloud dependencies are involved."
 2,Troubleshooting Command,PASS,,
-3,YAML Config,PASS,,
+3,YAML Config,FAIL,Valid YAML containing the specified models list without using JSON braces.,"```yaml
+providers:
+  - name: ollama
+    apiBase: http://sose26dc.ucc.cit.tum.de:5002
+    models:
+      - name: granite4
+        model: granite4
+        temperature: 0.7
+        maxTokens: 4096
+        topP: 0.9
+        frequencyPenalty: 0.0
+        presencePenalty: 0.0
+```"
 4,Architecture Design,PASS,,
 5,Code: is_prime,PASS,,
 6,NL to SQL Flow,PASS,,
@@ -12,190 +136,111 @@ Index,Category,Status,Expected Answer,Raw Output
 11,Diagnostic Checklist,PASS,,
 12,Code: is_palindrome,PASS,,
 13,Negative Constraint,PASS,,
-14,LLM Inference Parameters,PASS,,
+14,LLM Inference Parameters,FAIL,Identifies '/set parameter temperature 0' and explains deterministic greedy decoding vs random entropy.,"In an interactive Ollama CLI session, the exact command to set the model temperature parameter to zero is:
+
+```
+/set temperature 0
+```
+
+### Technical Effect of Temperature Settings
+
+The **temperature** parameter in large language models (LLMs) controls the randomness or creativity of the output by scaling the logits before applying the softmax function during token generation.
+
+- **Temperature = 0**:  
+  This setting makes the model **deterministic**. At temperature 0, the model always selects the token with the highest probability (argmax sampling). There is no randomness — given the same input and context, the output will be identical every time. This is useful for tasks requiring precision, consistency, or reproducibility (e.g., code generation, factual QA, or structured outputs).
+
+- **Temperature = 1.25**:  
+  This setting increases **randomness and creativity**. Values above 1.0 flatten the probability distribution, making less likely tokens more probable. This encourages diverse, unexpected, or imaginative outputs — useful for brainstorming, creative writing, or generating varied responses. However, it also increases the risk of incoherence, factual errors, or nonsensical text.
+
+### Summary
+- **Command**: `/set temperature 0`  
+- **Effect at 0**: Deterministic, focused, repeatable output (greedy decoding).  
+- **Effect at 1.25**: Stochastic, creative, exploratory output (higher entropy sampling).  
+
+> ✅ **Note**: In Ollama’s interactive CLI, `/set` commands modify session-level parameters persistently for the current conversation unless overridden. This command must be issued *before* generating responses to take effect."
 15,RAG limitations (JSON),PASS,,
 16,Agentic Architecture (JSON),PASS,,
 17,Function Calling (JSON),PASS,,
 18,Search Providers (JSON),PASS,,
 19,Model Sizing (JSON),PASS,,
-20,Zero-Shot & Context,FAIL,Defines zero-shot prompting (no examples) and specifies the '/clear' command.,"### Definition of Zero-Shot Prompting
-
-**Zero-Shot Prompting** is a technique in natural language processing (NLP) and large language model (LLM) interaction where the model is asked to perform a task **without being provided any specific examples** (demonstrations) of that task within the prompt.
-
-- **Key Characteristic**: The model relies entirely on its pre-trained knowledge and generalization abilities to understand and execute the instruction.
-- **Contrast**:
-  - **Zero-Shot**: ""Translate this sentence to French: 'Hello world'.""
-  - **One-Shot**: ""Translate 'Good morning' to French: 'Bonjour'. Now translate 'Hello world' to French: ___.""
-  - **Few-Shot**: Provides multiple examples before the actual task.
-
-Zero-shot prompting is efficient and simple but may be less accurate for complex or ambiguous tasks compared to few-shot prompting, where examples guide the model’s output format and style.
-
----
-
-### Clearing Conversation Memory in Ollama CLI
-
-When using the **Ollama CLI** (the interactive chat interface launched by running `ollama run <model>`), the conversation history is maintained in memory for the duration of the session. To **clear the conversation memory** and start a fresh context, you must execute the following exact command:
-
-```
-/clear
-```
-
-#### How to Use:
-1. You are in the Ollama CLI session (e.g., after running `ollama run llama3`).
-2. Type `/clear` and press **Enter**.
-3. The conversation history is wiped, and the model will no longer have context from previous messages in that session.
-
-#### Note:
-- This command is specific to the **interactive CLI mode** of Ollama.
-- If you are using the **REST API** (e.g., via `curl`), there is no persistent memory between requests unless you explicitly manage the `messages` array in your JSON payload. In that case, ""clearing memory"" means simply sending a new request with an empty or fresh `messages` list."
+20,Zero-Shot & Context,PASS,,
 21,Exact Match System Prompt,PASS,,
 22,RAG Verification (JSON),PASS,,
 23,LLM Inference & Context Window Dynamics,PASS,,
 24,Adaptation Ladder Selection,PASS,,
-25,VRAM Sizing & Hardware Constraints,FAIL,"Estimates parameter weight VRAM (~4.5 GB for 8B at Q4), KV cache memory based on context length x users (~5.2 GB), adds 15% headroom (~1.5 GB), totaling approximately 11 GB VRAM [12].","To calculate the estimated total VRAM required, we need to break down the memory consumption into three main components: the model weights, the Key-Value (KV) cache for the concurrent users, and the operational headroom.
+25,VRAM Sizing & Hardware Constraints,FAIL,"Estimates parameter weight VRAM (~4.5 GB for 8B at Q4), KV cache memory based on context length x users (~5.2 GB), adds 15% headroom (~1.5 GB), totaling approximately 11 GB VRAM [12].","To calculate the estimated total VRAM required to host an 8-billion parameter LLM quantized at 4-bit (Q4) precision with an 8,192-token context window for 4 concurrent users — including parameter weights, KV cache, and a 15% operational headroom — we proceed step by step.
 
-### Step 1: Calculate Model Weight Memory
+---
 
-The model has 8 billion parameters. At 4-bit (Q4) precision, each parameter requires 4 bits of storage.
+### **1. Parameter Weight Memory (Q4 Quantization)**
 
-$$
-\text{Weight Memory (bits)} = 8,000,000,000 \text{ parameters} \times 4 \text{ bits/parameter} = 32,000,000,000 \text{ bits}
-$$
+- **Model size**: 8 billion parameters = 8 × 10⁹ parameters  
+- **Q4 precision**: 4 bits per parameter  
+- **Total bits for weights**:  
+  \( 8 \times 10^9 \times 4 = 32 \times 10^9 \) bits  
+- **Convert to bytes**:  
+  \( \frac{32 \times 10^9}{8} = 4 \times 10^9 \) bytes = **4 GB**
 
-Convert bits to bytes (1 byte = 8 bits):
+> ✅ *Parameter weights: 4 GB*
 
-$$
-\text{Weight Memory (bytes)} = \frac{32,000,000,000}{8} = 4,000,000,000 \text{ bytes}
-$$
+---
 
-Convert bytes to Gigabytes (using $1 \text{ GB} = 10^9 \text{ bytes}$ for standard decimal estimation, or $2^{30}$ for binary. In VRAM contexts, decimal GB is often used for rough estimates, but let's stick to standard $10^9$ for simplicity unless high precision is needed. Let's use $1 \text{ GB} \approx 10^9 \text{ bytes}$):
+### **2. KV Cache Memory**
 
-$$
-\text{Weight Memory (GB)} \approx 4.0 \text{ GB}
-$$
+The KV cache stores key and value vectors for each token in the context window, per layer, per user.
 
-*(Note: If using binary GiB, $4,000,000,000 / 1,073,741,824 \approx 3.73 \text{ GiB}$. However, standard industry estimates for ""GB"" in this context usually refer to decimal GB or are rounded up. Let's use 4.0 GB as a conservative baseline for weights.)*
+#### Assumptions (standard for LLMs like Llama-2/3 8B):
+- **Hidden dimension (d_model)**: 4096 (typical for 8B models)  
+- **Number of layers (n_layers)**: 32 (typical for 8B models)  
+- **Number of attention heads**: 32 → head dimension = 4096 / 32 = 128  
+- **KV cache per token per layer**: 2 vectors (key + value) × head_dim × num_heads  
+  → Actually, total KV size per token per layer = 2 × d_model  
+  *(Because key and value each have dimension d_model, stored per head but aggregated)*  
+  → So per token per layer: **2 × 4096 = 8192 elements**
 
-### Step 2: Calculate KV Cache Memory
+- **Precision of KV cache**: Typically stored in **FP16 (16 bits)** even when weights are quantized, for numerical stability during inference.  
+  → 2 bytes per element
 
-The KV cache size depends on the number of layers, the hidden dimension, the number of heads, the context length, the number of concurrent users, and the precision of the KV cache.
+#### Per user:
+- Context length: 8192 tokens  
+- Per token: 8192 elements × 2 bytes = 16,384 bytes  
+- Per layer: 8192 tokens × 16,384 bytes = 134,217,728 bytes = **128 MB**  
+- For 32 layers: 32 × 128 MB = **4096 MB = 4 GB per user**
 
-**Assumptions for an 8B LLM (e.g., LLaMA-2-7B/8B architecture):**
-*   **Number of Layers ($L$):** ~32 layers (standard for 7-8B models).
-*   **Hidden Dimension ($d_{model}$):** ~4096.
-*   **Number of Attention Heads ($H$):** ~32.
-*   **Head Dimension ($d_{head}$):** $d_{model} / H = 4096 / 32 = 128$.
-*   **KV Cache Precision:** Typically stored in FP16 (16-bit) or BF16. Even if the weights are Q4, the KV cache is usually kept in higher precision (FP16) for accuracy during inference. Let's assume **FP16 (2 bytes per value)**.
-*   **Context Length ($C$):** 8,192 tokens.
-*   **Concurrent Users ($U$):** 4.
+#### For 4 concurrent users:
+- 4 × 4 GB = **16 GB**
 
-The KV cache stores two tensors (Key and Value) for each token, for each layer, for each head.
+> ✅ *KV cache: 16 GB*
 
-$$
-\text{KV Size per Token (bytes)} = 2 \text{ (K and V)} \times L \times H \times d_{head} \times \text{bytes per element}
-$$
+---
 
-$$
-\text{KV Size per Token} = 2 \times 32 \times 32 \times 128 \times 2 \text{ bytes}
-$$
+### **3. Base Memory (Weights + KV Cache)**
 
-Let's simplify:
-$$
-H \times d_{head} = d_{model} = 4096
-$$
-$$
-\text{KV Size per Token} = 2 \text{ (K/V)} \times 32 \text{ (layers)} \times 4096 \text{ (dim)} \times 2 \text{ (bytes)}
-$$
-$$
-\text{KV Size per Token} = 2 \times 32 \times 4096 \times 2 = 524,288 \text{ bytes} \approx 0.5 \text{ MB per token}
-$$
+- Weights: 4 GB  
+- KV cache: 16 GB  
+- **Base total**: 4 + 16 = **20 GB**
 
-Now, calculate for the total context across all users:
-$$
-\text{Total Tokens} = C \times U = 8,192 \times 4 = 32,768 \text{ tokens}
-$$
+---
 
-$$
-\text{Total KV Cache (bytes)} = 32,768 \text{ tokens} \times 524,288 \text{ bytes/token}
-$$
-$$
-\text{Total KV Cache (bytes)} \approx 17,179,869,184 \text{ bytes}
-$$
+### **4. Add 15% Operational Headroom**
 
-Convert to GB:
-$$
-\text{Total KV Cache (GB)} \approx 17.18 \text{ GB}
-$$
+Operational headroom accounts for:
+- Activation memory during forward pass
+- Optimizer states (if fine-tuning, but here inference-only → still needed for intermediate activations)
+- Memory fragmentation
+- CUDA context, kernel launches, etc.
+- Standard practice: 10–20% headroom; we use **15%** as specified.
 
-*(Note: If the KV cache were quantized to 8-bit, this would be halved to ~8.6 GB. However, standard inference engines like vLLM or TGI often default to FP16/BF16 for KV cache unless explicitly configured for quantized KV. Given the prompt asks for a standard estimate, FP16 is the safer, more accurate assumption for ""standard"" hosting.)*
+- Headroom: 20 GB × 0.15 = **3 GB**  
+- **Total VRAM required**: 20 + 3 = **23 GB**
 
-### Step 3: Sum Base Memory
+---
 
-$$
-\text{Base Memory} = \text{Weight Memory} + \text{KV Cache Memory}
-$$
-$$
-\text{Base Memory} = 4.0 \text{ GB} + 17.18 \text{ GB} = 21.18 \text{ GB}
-$$
+### **Final Answer**
 
-### Step 4: Apply Operational Headroom
+Total VRAM: ~**23** GB
 
-The problem specifies a standard 15% operational headroom. This accounts for temporary activations, CUDA context, fragmentation, and other overheads.
-
-$$
-\text{Total VRAM} = \text{Base Memory} \times (1 + 0.15)
-$$
-$$
-\text{Total VRAM} = 21.18 \text{ GB} \times 1.15
-$$
-$$
-\text{Total VRAM} \approx 24.357 \text{ GB}
-$$
-
-### Final Rounding
-
-Rounding to the nearest integer:
-$$
-24.357 \rightarrow 24
-$$
-
-However, in hardware provisioning, it is common to round up to ensure the fit. 24.36 GB is very close to 24.5. If we consider that some implementations might use slightly larger hidden dimensions or if the KV cache precision is strictly FP16 without optimization, the value is solidly above 24 GB. Let's re-verify the weight calculation. 8B params at 4-bit is exactly 4GB. The KV cache calculation is the dominant factor.
-
-Let's double-check the KV calculation with a simpler rule of thumb often used:
-For a 7-8B model, KV cache per token is roughly 0.5 MB (FP16).
-$8192 \text{ tokens} \times 4 \text{ users} = 32,768 \text{ tokens}$.
-$32,768 \times 0.5 \text{ MB} = 16,384 \text{ MB} = 16 \text{ GB}$.
-Wait, my previous calculation was $524,288$ bytes which is $0.5$ MB.
-$32,768 \times 0.5 \text{ MB} = 16,384 \text{ MB}$.
-$16,384 \text{ MB} / 1024 = 16 \text{ GB}$.
-
-Let's re-calculate precisely:
-$524,288 \text{ bytes} = 0.5 \text{ MiB}$ (binary) or $0.524 \text{ MB}$ (decimal).
-If we use decimal MB: $32,768 \times 0.524288 \text{ MB} \approx 17,179 \text{ MB} \approx 17.18 \text{ GB}$.
-If we use binary MiB: $32,768 \times 0.5 \text{ MiB} = 16,384 \text{ MiB} \approx 16 \text{ GiB}$.
-
-Standard VRAM specs (e.g., A100 40GB, A100 80GB) are usually labeled in GiB but marketed as GB.
-If we assume the question implies standard decimal GB:
-Base = $4.0 + 17.18 = 21.18$ GB.
-With 15% headroom: $21.18 \times 1.15 = 24.357$ GB.
-
-If we assume binary GiB:
-Weights: $3.73$ GiB.
-KV: $16.0$ GiB.
-Base: $19.73$ GiB.
-With 15% headroom: $19.73 \times 1.15 = 22.69$ GiB.
-
-The difference is significant (22 vs 24). In most LLM deployment contexts (like using Hugging Face or vLLM), memory reporting is often in GiB, but ""GB"" in general conversation often conflates the two. However, 4-bit quantization of 8B params is widely cited as ""4GB"". If we take ""4GB"" as the starting point (decimal), the result is ~24GB. If we take the binary interpretation, it's ~23GB.
-
-Let's look at the phrasing ""estimated total VRAM"". A safe estimate that ensures the model fits would be to round up. 24.36 GB is closer to 24 than 25, but practically, you need >24.36 GB. A 24 GB card would likely OOM (Out of Memory) due to the headroom requirement pushing it over the limit. Therefore, the *required* VRAM to host it successfully is effectively the next integer up, or the rounded value of the calculation.
-
-Let's stick to the direct calculation result rounded to the nearest integer as requested (""final rounded integer estimate"").
-$24.357$ rounds to **24**.
-
-However, if we consider that ""standard"" 8B models (like LLaMA-2-7B) have 32 layers, 4096 dim, 32 heads.
-KV per token = $2 \times 32 \times 4096 \times 2 \text{ bytes} = 524,288$ bytes.
-Total KV = $4 \text{ users} \times 8192 \text{ ctx} \times 524,288 \text{ bytes} = 17,179,869,184$ bytes.
-$17,179"
+> **Total VRAM: ~[23] GB**"
 26,Inference Engines & Serving Frameworks,PASS,,
 27,Performance Metrics (MBU & Memory Bandwidth),PASS,,
 28,Offline Evaluation Metrics,PASS,,

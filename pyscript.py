@@ -23,7 +23,7 @@ def load_base_url(filepath="secrets.txt"):
 
 BASE_URL = load_base_url()
 API_KEY = load_api_key()
-MODEL = "Qwen/Qwen3.8-27B"         # Qwen/Qwen3.8-27B openai/gpt-oss-120b || "ibm-granite/granite-4.2-8b" || "Qwen3/Qwen3" || "google/gemma-4-26B-A4B-it"
+MODEL = "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8"         # Qwen/Qwen3.8-27B openai/gpt-oss-120b || "ibm-granite/granite-4.2-8b" || "Qwen3/Qwen3" || "google/gemma-4-26B-A4B-it"
 CSV_OUTPUT_FILE = "benchmark_eval_results.csv"
 
 client = OpenAI(base_url=BASE_URL, api_key=API_KEY)
